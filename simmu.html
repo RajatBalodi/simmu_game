@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>For Simmu — Magical Love Game 💖</title>
+<style>
+  :root{
+    --bg1:#fff0f6; --bg2:#fff6fb; --card:#ffffffee; --text:#3b2430;
+    --accent:#ff6fa3; --muted:#6b5a66;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:"Poppins",system-ui, -apple-system, "Segoe UI", Roboto, Arial; background:linear-gradient(180deg,var(--bg1),var(--bg2)); color:var(--text); -webkit-font-smoothing:antialiased;}
+  .center{display:flex;align-items:center;justify-content:center;height:100%;padding:20px;}
+  .stage{width:100%;max-width:980px;background:var(--card);border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(60,20,40,0.08);position:relative;overflow:hidden;}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+  h1{margin:0;font-size:1.3rem;display:flex;align-items:center;gap:10px}
+  .controls{display:flex;gap:8px;align-items:center}
+  button{padding:10px 12px;border-radius:10px;border:none;font-weight:700;cursor:pointer}
+  .startBtn{background:linear-gradient(90deg,var(--accent),#ff9ac1);color:white}
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:16px;margin-top:12px}
+  @media(max-width:920px){.layout{grid-template-columns:1fr}}
+  .game-area{height:540px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.25));position:relative;overflow:hidden}
+  canvas#bgCanvas{position:absolute;inset:0;z-index:1}
+  canvas#gameCanvas{position:absolute;inset:0;z-index:6;pointer-events:auto}
+  .hud{position:absolute;left:14px;top:14px;display:flex;gap:10px;z-index:10}
+  .chip{background:rgba(255,255,255,0.7);padding:8px 12px;border-radius:10px;font-weight:800}
+  .goal{background:linear-gradient(90deg,var(--accent),#ff9ac1);color:white}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .poem-box{background:linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.7));padding:12px;border-radius:12px;font-style:italic}
+  .preview{background:#fffafc;padding:12px;border-radius:12px}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:120;pointer-events:none}
+  .popup{width:88%;max-width:740px;background:linear-gradient(180deg,#fff,#fff8fb);padding:22px;border-radius:16px;box-shadow:0 20px 60px rgba(60,20,40,0.12);text-align:center;opacity:0;transform:translateY(12px) scale(0.98);transition:all .55s cubic-bezier(.2,.9,.3,1);pointer-events:auto}
+  .popup.show{opacity:1;transform:translateY(0) scale(1)}
+  .popup .title{font-weight:900;font-size:1.15rem;margin-bottom:6px}
+  .poem-line{opacity:0;transform:translateY(8px);transition:all .6s cubic-bezier(.2,.9,.3,1);font-size:1rem;line-height:1.5}
+  .poem-line.visible{opacity:1;transform:translateY(0);text-shadow:0 6px 22px rgba(255,140,180,0.08);color: #3b2430}
+  .glow{color:var(--accent);text-shadow:0 8px 30px rgba(255,110,160,0.25)}
+  .sparkle{position:absolute;width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.95);filter:blur(2px);pointer-events:none;z-index:110}
+  .music-hint{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,0.85);padding:8px 12px;border-radius:12px;font-weight:700;z-index:110}
+  .tapToPlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
+  .tapBtn{background:linear-gradient(90deg,var(--accent),#ff9ac1);color:white;padding:12px 18px;border-radius:14px;border:none;font-size:1rem;pointer-events:auto}
+  /* confetti */
+  .confetti{position:absolute;inset:0;pointer-events:none;z-index:140}
+  /* small footer */
+  footer{margin-top:12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .muted{color:var(--muted);font-size:0.95rem}
+</style>
+</head>
+<body>
+<div class="center">
+  <div class="stage" id="stage">
+    <header>
+      <h1>💌 For Simmu — Magical Love Game (by Rajat)</h1>
+      <div class="controls">
+        <button id="musicToggle">♪ Music</button>
+        <button id="startBtn" class="startBtn">Start Game</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <main class="game-area" id="gameArea" aria-live="polite">
+        <!-- background decorative canvas (hearts + sparkles) -->
+        <canvas id="bgCanvas"></canvas>
+        <!-- game canvas for clickable hearts -->
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud">
+          <div class="chip" id="scoreChip">Score: 0</div>
+          <div class="chip goal" id="goalChip">Goal: 10</div>
+        </div>
+
+        <div class="music-hint" id="musicHint">Auto-playing soft music ✨</div>
+
+        <!-- overlay for finishing -->
+        <div class="overlay" id="overlay" style="display:none;">
+          <div class="popup" id="popup">
+            <div class="title">You did it, Simmu! 💖</div>
+            <div id="poemContainer" style="margin:12px 0;"></div>
+            <div id="finalMsg" style="margin-top:12px;font-weight:700"></div>
+            <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+              <button id="copyBtn" class="startBtn">Copy Message</button>
+              <button id="againBtn">Play Again</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- confetti container -->
+        <div class="confetti" id="confetti"></div>
+
+        <!-- tap to play fallback (if autoplay blocked) -->
+        <div class="tapToPlay" id="tapToPlay" style="display:none;">
+          <button id="tapPlayBtn" class="tapBtn">Tap to start music & play ✨</button>
+        </div>
+
+      </main>
+
+      <aside class="side">
+        <div class="poem-box">
+          <strong>Short preview</strong>
+          <div id="previewShort" style="margin-top:8px;font-size:0.98rem;line-height:1.45">
+            You smiled, and my world began to glow,<br>
+            In every laugh, my feelings show.<br>
+            Six years of friendship, pure and true,<br>
+            My heart whispers softly, "I love you." 💞
+          </div>
+        </div>
+
+        <div class="preview">
+          <strong>Final message preview</strong>
+          <div id="previewFull" style="margin-top:8px;font-size:0.95rem;line-height:1.4;color:var(--muted)">
+            (Full poem & message will appear after she finishes the game)
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div class="muted">Tip: Click hearts to collect — easy & joyful!</div>
+      <div class="muted">Works on mobile and desktop — open in Chrome/Edge for best audio</div>
+    </footer>
+  </div>
+</div>
+
+<script>
+/* ============================
+   CONTENT: poem + message (Rajat)
+   ============================ */
+const poemLines = [
+  "You’re the reason smiles find me,",
+  "The calm that stays behind me. 🌸",
+  "We started as friends, but look where we’ve grown,",
+  "Now you’re the heartbeat I call my own. ❤️",
+  "Every laugh, every tear, every hue,",
+  "My life is beautiful because of you. 🌷",
+  "",
+  "Dear Simmu 💖,",
+  "You’re my best friend, my peace, my spark.",
+  "Every moment with you leaves a mark.",
+  "This isn’t just a game — it’s my little confession,",
+  "You are my love, my life’s sweetest expression. 💞",
+  "Forever yours, Rajat 💫",
+  "",
+  "I met you once, and my stars aligned,",
+  "A bond so rare, the universe designed.",
+  "You’re my sunshine when days are blue,",
+  "My forever reason, my beautiful you. 🌷",
+  "When I say “I love you,” I mean every hue,",
+  "Because my world is painted with you. 🎨💗",
+  "",
+  "You’re my favorite chapter, my happy song,",
+  "With you beside me, I’m never wrong. 🎶",
+  "You tease, you laugh, you make me blush,",
+  "My heart skips beats — oh, what a rush! 💓",
+  "From silly fights to midnight talks,",
+  "You’re my forever, my favorite walk. 🌙"
+];
+
+const finalMessage = `Dear Simmu 💖,\nYou’re my best friend, my peace, my spark.\nEvery moment with you leaves a mark.\nThis isn’t just a game — it’s my little confession,\nYou are my love, my life’s sweetest expression. 💞\n\nForever yours,\nRajat 💫`;
+
+/* ============================
+   AUDIO: both embedded generator (WebAudio) and online fallback
+   - WebAudio generates gentle chords and arpeggio
+   - We attempt autoplay on load; if blocked, show tap-to-play button
+   ============================ */
+let audioCtx = null;
+let musicRunning = false;
+let musicTimerRefs = [];
+const onlineAudioSrc = "https://cdn.pixabay.com/download/audio/2022/03/15/audio_0df3f4f1d0.mp3?filename=relaxing-piano-loop-7382.mp3"; // fallback (public free loop) - needs internet
+
+const musicToggle = document.getElementById('musicToggle');
+const tapToPlay = document.getElementById('tapToPlay');
+const tapPlayBtn = document.getElementById('tapPlayBtn');
+const musicHint = document.getElementById('musicHint');
+
+// Create a small <audio> element as fallback (hidden)
+const fallbackAudio = new Audio();
+fallbackAudio.src = onlineAudioSrc;
+fallbackAudio.loop = true;
+fallbackAudio.volume = 0.22;
+
+function startProceduralMusic(){
+  if(audioCtx) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  } catch(e){ audioCtx = null; return; }
+  const master = audioCtx.createGain(); master.gain.value = 0.0001; master.connect(audioCtx.destination);
+
+  // gentle chord progression + arpeggio
+  const chords = [
+    [261.63, 329.63, 392.00], // C
+    [293.66, 349.23, 440.00], // Dm/F
+    [329.63, 415.30, 493.88], // Em-ish
+    [349.23, 440.00, 523.25]  // Fmaj
+  ];
+
+  let beat = 0;
+  function scheduleChord(){
+    if(!audioCtx) return;
+    const now = audioCtx.currentTime + 0.02;
+    const chord = chords[beat % chords.length];
+    // create 3 oscillators
+    chord.forEach((f, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = idx === 1 ? 'triangle' : 'sine';
+      osc.frequency.value = f;
+      g.gain.value = 0;
+      osc.connect(g); g.connect(master);
+      // envelope
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.06);
+      g.gain.linearRampToValueAtTime(0.0, now + 1.0);
+      osc.start(now);
+      osc.stop(now + 1.05);
+      musicTimerRefs.push({osc,g});
+    });
+
+    // arpeggio for gentle sparkle
+    chord.forEach((f, i) => {
+      const t = now + 0.08 + i * 0.12;
+      const o = audioCtx.createOscillator();
+      const gg = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f * (i===0?1: (i===1?0.5:2));
+      gg.gain.value = 0;
+      o.connect(gg); gg.connect(master);
+      gg.gain.setValueAtTime(0, t);
+      gg.gain.linearRampToValueAtTime(0.06, t + 0.03);
+      gg.gain.linearRampToValueAtTime(0, t + 0.7);
+      o.start(t); o.stop(t + 0.9);
+      musicTimerRefs.push({osc:o,g:gg});
+    });
+
+    // smooth fade to listening volume
+    master.gain.cancelScheduledValues(audioCtx.currentTime);
+    master.gain.setValueAtTime(master.gain.value, audioCtx.currentTime);
+    master.gain.linearRampToValueAtTime(0.06, audioCtx.currentTime + 0.7);
+
+    beat++;
+    if(musicRunning) setTimeout(scheduleChord, 1100);
+  }
+  musicRunning = true;
+  scheduleChord();
+
+  // also try to play fallback audio quietly (in case generator is limited)
+  try{ fallbackAudio.play().catch(()=>{}); }catch(e){}
+}
+
+function stopProceduralMusic(){
+  musicRunning = false;
+  try {
+    if(audioCtx){
+      audioCtx.close();
+      audioCtx = null;
+    }
+  } catch(e){}
+  try{ fallbackAudio.pause(); fallbackAudio.currentTime = 0; }catch(e){}
+  musicTimerRefs = [];
+}
+
+async function tryAutoPlayMusic(){
+  // Try to start procedural music
+  musicHint.style.opacity = 1;
+  try {
+    startProceduralMusic();
+    musicToggle.textContent = "♪ Music (On)";
+    // If WebAudio exists, it should play; but many browsers require user gesture to unmute.
+    // We'll check if audioCtx is resumed/allowed; if not, display tap button.
+    if(audioCtx && audioCtx.state === 'running'){
+      tapToPlay.style.display = 'none';
+      return true;
+    } else {
+      // Attempt to resume (many browsers allow resume on page load sometimes)
+      if(audioCtx) await audioCtx.resume();
+      if(audioCtx && audioCtx.state === 'running'){
+        tapToPlay.style.display = 'none';
+        return true;
+      }
+    }
+  } catch(e){}
+  // fallback: attempt to play HTML audio element (may still be blocked)
+  try {
+    await fallbackAudio.play();
+    musicToggle.textContent = "♪ Music (On)";
+    tapToPlay.style.display = 'none';
+    return true;
+  } catch(e){
+    // blocked — show friendly tap-to-play
+    tapToPlay.style.display = 'flex';
+    document.getElementById('tapToPlay').style.pointerEvents = 'auto';
+    musicToggle.textContent = "♪ Music";
+    return false;
+  }
+}
+
+// attach toggle
+musicToggle.addEventListener('click', ()=>{
+  if(!musicRunning){
+    musicToggle.disabled = true;
+    // start both generator + fallback
+    musicRunning = true;
+    startProceduralMusic();
+    try{ fallbackAudio.play().catch(()=>{}); }catch(e){}
+    musicToggle.textContent = "♪ Music (On)";
+    setTimeout(()=> musicToggle.disabled = false, 600);
+    // hide tap prompt if visible
+    tapToPlay.style.display = 'none';
+  } else {
+    stopProceduralMusic();
+    musicToggle.textContent = "♪ Music";
+  }
+});
+
+// tap-to-play button handler
+tapPlayBtn.addEventListener('click', async ()=>{
+  // attempt to resume / start audio after gesture
+  try {
+    if(!audioCtx) startProceduralMusic();
+    else await audioCtx.resume();
+    await fallbackAudio.play();
+    musicToggle.textContent = "♪ Music (On)";
+    tapToPlay.style.display = 'none';
+  } catch(e){
+    // ignore
+    tapToPlay.style.display = 'none';
+  }
+});
+
+/* attempt autoplay on load */
+window.addEventListener('load', ()=>{
+  // small delay to avoid race
+  setTimeout(()=> tryAutoPlayMusic(), 250);
+});
+
+/* ============================
+   BACKGROUND: floating hearts + sparkles
+   ============================ */
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+function resizeBG(){ const r = document.getElementById('gameArea').getBoundingClientRect(); bgCanvas.width = r.width; bgCanvas.height = r.height; gameCanvas.width = r.width; gameCanvas.height = r.height; }
+const gameCanvas = document.getElementById('gameCanvas');
+const gctx = gameCanvas.getContext('2d');
+window.addEventListener('resize', resizeBG);
+resizeBG();
+
+let bgHearts = [], sparkles = [];
+function spawnBGHeart(){
+  bgHearts.push({
+    x: Math.random()*bgCanvas.width,
+    y: bgCanvas.height + 30 + Math.random()*80,
+    vy: -0.3 - Math.random()*0.6,
+    size: 12 + Math.random()*18,
+    rot: Math.random()*Math.PI*2,
+    alpha: 0.6 + Math.random()*0.4
+  });
+}
+function spawnSparkle(){
+  sparkles.push({
+    x: Math.random()*bgCanvas.width,
+    y: Math.random()*bgCanvas.height,
+    r: 1 + Math.random()*3,
+    life: 60 + Math.floor(Math.random()*120),
+    t: 0
+  });
+}
+
+function drawBG(){
+  bgCtx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+  // soft vignette
+  const grad = bgCtx.createLinearGradient(0,0,0,bgCanvas.height);
+  grad.addColorStop(0,'rgba(255,250,252,0.4)');
+  grad.addColorStop(1,'rgba(255,245,247,0.05)');
+  bgCtx.fillStyle = grad; bgCtx.fillRect(0,0,bgCanvas.width,bgCanvas.height);
+
+  // hearts
+  for(let i=bgHearts.length-1;i>=0;i--){
+    const h=bgHearts[i];
+    h.y += h.vy;
+    h.rot += 0.002;
+    drawTinyHeart(bgCtx, h.x, h.y, h.size, h.rot, h.alpha);
+    if(h.y < -40) bgHearts.splice(i,1);
+  }
+
+  // sparkles
+  for(let i=sparkles.length-1;i>=0;i--){
+    const s = sparkles[i];
+    s.t++;
+    const a = 1 - (s.t / s.life);
+    bgCtx.globalAlpha = a*0.9;
+    bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI*2); bgCtx.fillStyle = 'white'; bgCtx.fill();
+    bgCtx.globalAlpha = 1;
+    if(s.t > s.life) sparkles.splice(i,1);
+  }
+
+  // spawn occasionally
+  if(Math.random() < 0.04) spawnBGHeart();
+  if(Math.random() < 0.03) spawnSparkle();
+
+  requestAnimationFrame(drawBG);
+}
+function drawTinyHeart(c, x, y, size, rot, alpha=1){
+  c.save(); c.translate(x,y); c.rotate(rot); c.scale(size/40,size/40); c.globalAlpha = alpha;
+  c.beginPath();
+  c.moveTo(0,-20); c.bezierCurveTo(12,-35,40,-8,0,24);
+  c.moveTo(0,-20); c.bezierCurveTo(-12,-35,-40,-8,0,24);
+  c.closePath();
+  const g = c.createLinearGradient(-30,-30,30,30);
+  g.addColorStop(0,'rgba(255,255,255,0.9)'); g.addColorStop(0.3,'rgba(255,200,220,0.95)'); g.addColorStop(1,'rgba(255,110,160,0.95)');
+  c.fillStyle = g; c.fill(); c.restore();
+}
+drawBG();
+
+/* ============================
+   GAME: clickable hearts (easy & joyful)
+   ============================ */
+let hearts = []; // game hearts
+let animReq = null;
+let gameRunning = false;
+let score = 0;
+const goal = 10;
+document.getElementById('goalChip').textContent = "Goal: " + goal;
+const scoreChip = document.getElementById('scoreChip');
+
+function spawnGameHeart(){
+  const size = 32 + Math.random()*36;
+  hearts.push({
+    x: 40 + Math.random() * (gameCanvas.width - 80),
+    y: gameCanvas.height + 40,
+    vy: -1 - Math.random()*1.8,
+    size,
+    rot: Math.random()*Math.PI*2,
+    drift: (Math.random()-0.5)*0.6
+  });
+}
+
+function drawGame(){
+  gctx.clearRect(0,0,gameCanvas.width,gameCanvas.height);
+  for(let i=hearts.length-1;i>=0;i--){
+    const h = hearts[i];
+    h.y += h.vy;
+    h.x += h.drift;
+    h.rot += 0.02;
+    drawTinyHeart(gctx, h.x, h.y, h.size, h.rot, 1);
+    if(h.y < -60 || h.x < -60 || h.x > gameCanvas.width + 60) hearts.splice(i,1);
+  }
+  // spawn control
+  if(Math.random() < 0.06 && hearts.length < 12) spawnGameHeart();
+  animReq = requestAnimationFrame(drawGame);
+}
+
+gameCanvas.addEventListener('click', function(ev){
+  if(!gameRunning) return;
+  const rect = gameCanvas.getBoundingClientRect();
+  const mx = ev.clientX - rect.left;
+  const my = ev.clientY - rect.top;
+  for(let i=hearts.length-1;i>=0;i--){
+    const h = hearts[i];
+    const dx = mx - h.x, dy = my - h.y;
+    if(Math.sqrt(dx*dx + dy*dy) < h.size * 0.8){
+      hearts.splice(i,1);
+      score += 1;
+      scoreChip.textContent = "Score: " + score;
+      popSparkle(ev.clientX, ev.clientY);
+      if(score >= goal) winGame();
+      return;
+    }
+  }
+  // if empty click: small sparkle
+  popSparkle(ev.clientX, ev.clientY, 6);
+});
+
+/* simple sparkle effect (DOM) */
+function popSparkle(pageX, pageY, size=10){
+  const s = document.createElement('div');
+  s.className = 'sparkle';
+  s.style.left = (pageX - size/2) + 'px';
+  s.style.top = (pageY - size/2) + 'px';
+  s.style.width = size + 'px'; s.style.height = size + 'px';
+  document.body.appendChild(s);
+  s.animate([{transform:'scale(1)', opacity:1},{transform:'scale(2.2)', opacity:0}], {duration:600, easing:'cubic-bezier(.2,.8,.2,1)'});
+  setTimeout(()=> s.remove(), 650);
+}
+
+/* start/stop game */
+const startBtn = document.getElementById('startBtn');
+startBtn.addEventListener('click', ()=> {
+  if(!musicRunning){
+    // allow single click to start both game and music if music was blocked
+    tapToPlay.style.display = 'flex';
+    document.getElementById('tapToPlay').style.pointerEvents = 'auto';
+  }
+  startGame();
+});
+
+function startGame(){
+  cancelAnimationFrame(animReq);
+  hearts = [];
+  score = 0;
+  scoreChip.textContent = "Score: 0";
+  gameRunning = true;
+  resizeBG(); // ensure canvas sizes match
+  // pre-spawn some hearts
+  for(let i=0;i<6;i++) spawnGameHeart();
+  drawGame();
+  // ensure background also active
+  if(!musicRunning) {
+    // attempt to start music automatically if possible
+    tryAutoPlayMusic();
+  }
+}
+
+/* winning: reveal poem with line-by-line animation + confetti */
+const overlay = document.getElementById('overlay');
+const popup = document.getElementById('popup');
+const poemContainer = document.getElementById('poemContainer');
+const finalMsgEl = document.getElementById('finalMsg');
+
+function winGame(){
+  gameRunning = false;
+  // stop spawning hearts
+  cancelAnimationFrame(animReq);
+
+  // show popup
+  overlay.style.display = "flex";
+  setTimeout(()=> popup.classList.add('show'), 40);
+
+  // clear poem container and animate lines
+  poemContainer.innerHTML = "";
+  poemLines.forEach((ln, idx) => {
+    const div = document.createElement('div');
+    div.className = 'poem-line';
+    if(ln.trim()==="") div.innerHTML = '&nbsp;';
+    else div.textContent = ln;
+    poemContainer.appendChild(div);
+    // reveal each line staggered
+    setTimeout(()=> div.classList.add('visible'), 500 + idx * 280);
+  });
+  // show final short message after lines
+  finalMsgEl.textContent = "";
+  setTimeout(()=> { finalMsgEl.innerHTML = `<span class="glow">Forever yours, Rajat 💫</span>` }, 500 + poemLines.length * 280 + 200);
+
+  // confetti
+  launchConfetti(36);
+}
+
+/* confetti animation */
+function launchConfetti(count){
+  const confettiRoot = document.getElementById('confetti');
+  for(let i=0;i<count;i++){
+    const el = document.createElement('div');
+    el.style.position = 'absolute';
+    el.style.left = (Math.random()*95) + '%';
+    el.style.top = '-20px';
+    el.style.width = (8 + Math.random()*8) + 'px';
+    el.style.height = (12 + Math.random()*12) + 'px';
+    el.style.background = randomColor();
+    el.style.opacity = 0.95;
+    el.style.borderRadius = '3px';
+    confettiRoot.appendChild(el);
+    const dx = (Math.random()*200 - 100);
+    const dur = 1600 + Math.random()*1200;
+    el.animate([
+      { transform: `translate3d(0,0,0) rotate(${Math.random()*360}deg)`, opacity:1 },
+      { transform: `translate3d(${dx}px,${600 + Math.random()*200}px,0) rotate(${Math.random()*720}deg)`, opacity:0.9 }
+    ], { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    setTimeout(()=> el.remove(), dur + 200);
+  }
+}
+function randomColor(){ const palette = ['#ff72b6','#ffd166','#9be7ff','#ff9ac1','#c6f6e6','#ffd1e8']; return palette[Math.floor(Math.random()*palette.length)]; }
+
+/* copy button */
+document.getElementById('copyBtn').addEventListener('click', ()=>{
+  const text = poemLines.join("\n");
+  navigator.clipboard?.writeText(text + "\n\n" + finalMessage).then(()=> {
+    document.getElementById('copyBtn').textContent = 'Copied ✓';
+    setTimeout(()=> document.getElementById('copyBtn').textContent = 'Copy Message', 1500);
+  }).catch(()=> alert('Copy failed — you can select and copy manually.'));
+});
+
+/* again button */
+document.getElementById('againBtn').addEventListener('click', ()=>{
+  popup.classList.remove('show');
+  setTimeout(()=> overlay.style.display = 'none', 350);
+  startGame();
+});
+
+/* graceful page unload */
+window.addEventListener('beforeunload', ()=> {
+  try{ stopProceduralMusic(); } catch(e){}
+});
+
+</script>
+</body>
+</html>
